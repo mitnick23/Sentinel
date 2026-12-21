@@ -19,7 +19,7 @@ spec:
     args:
       - "--insecure-registry=registry.registry.svc.cluster.local:5000"
   - name: kubectl
-    image: rancher/kubectl:v1.30.3
+    image: alpine/k8s:1.30.3
     command: ["cat"]
     tty: true
 '''
