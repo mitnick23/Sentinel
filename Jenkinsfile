@@ -15,13 +15,17 @@ spec:
     securityContext:
       privileged: true
     tty: true
+    args:
+      - "--insecure-registry=registry.registry.svc.cluster.local:5000"
 '''
         }
     }
 
     environment {
+        REGISTRY   = "registry.registry.svc.cluster.local:5000"
         IMAGE_NAME = "sentinel-api"
         IMAGE_TAG  = "${env.BUILD_NUMBER}"
+        FULL_IMAGE = "${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG}"
     }
 
     stages {
@@ -52,9 +56,16 @@ spec:
                 container('docker') {
                     sh '''
                         cd backend
-                        docker build -t ${IMAGE_NAME}:${IMAGE_TAG} .
-                        docker images
+                        docker build -t ${FULL_IMAGE} .
                     '''
+                }
+            }
+        }
+
+        stage('Push image') {
+            steps {
+                container('docker') {
+                    sh 'docker push ${FULL_IMAGE}'
                 }
             }
         }
