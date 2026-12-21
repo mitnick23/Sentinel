@@ -5,6 +5,7 @@ pipeline {
 apiVersion: v1
 kind: Pod
 spec:
+  serviceAccountName: jenkins
   containers:
   - name: python
     image: python:3.12-slim
@@ -17,6 +18,10 @@ spec:
     tty: true
     args:
       - "--insecure-registry=registry.registry.svc.cluster.local:5000"
+  - name: kubectl
+    image: bitnami/kubectl:1.30
+    command: ["cat"]
+    tty: true
 '''
         }
     }
@@ -66,6 +71,49 @@ spec:
             steps {
                 container('docker') {
                     sh 'docker push ${FULL_IMAGE}'
+                }
+            }
+        }
+
+        stage('Update manifest tag') {
+            steps {
+                container('kubectl') {
+                    sh '''
+                        sed -i "s#image: .*#image: ${FULL_IMAGE}#" k8s/deployment.yaml
+                        cat k8s/deployment.yaml
+                    '''
+                }
+            }
+        }
+
+        stage('Check for changes') {
+            steps {
+                container('kubectl') {
+                    script {
+                        def diffOutput = sh(
+                            script: "kubectl diff -f k8s/ -n app || true",
+                            returnStdout: true
+                        ).trim()
+
+                        if (diffOutput == "") {
+                            echo "No changes detected, skipping apply."
+                            env.HAS_CHANGES = "false"
+                        } else {
+                            echo "Changes detected:\\n${diffOutput}"
+                            env.HAS_CHANGES = "true"
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('Apply') {
+            when {
+                expression { env.HAS_CHANGES == "true" }
+            }
+            steps {
+                container('kubectl') {
+                    sh 'kubectl apply -f k8s/ -n app'
                 }
             }
         }
