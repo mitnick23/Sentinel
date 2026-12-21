@@ -8,11 +8,20 @@ spec:
   containers:
   - name: python
     image: python:3.12-slim
-    command:
-    - cat
+    command: ["cat"]
+    tty: true
+  - name: docker
+    image: docker:24-dind
+    securityContext:
+      privileged: true
     tty: true
 '''
         }
+    }
+
+    environment {
+        IMAGE_NAME = "sentinel-api"
+        IMAGE_TAG  = "${env.BUILD_NUMBER}"
     }
 
     stages {
@@ -33,8 +42,19 @@ spec:
         stage('Sanity check') {
             steps {
                 container('python') {
-                    sh 'python --version'
                     sh 'cd backend && python -c "from app.main import app; print(app.title)"'
+                }
+            }
+        }
+
+        stage('Build image') {
+            steps {
+                container('docker') {
+                    sh '''
+                        cd backend
+                        docker build -t ${IMAGE_NAME}:${IMAGE_TAG} .
+                        docker images
+                    '''
                 }
             }
         }
