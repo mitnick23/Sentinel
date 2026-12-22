@@ -12,11 +12,20 @@ spec:
     metadata:
       labels:
         app: sentinel-api
+      annotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: "sentinel"
+        vault.hashicorp.com/agent-inject-secret-db.env: "secret/data/sentinel/db"
+        vault.hashicorp.com/agent-inject-template-db.env: |
+          {{- with secret "secret/data/sentinel/db" -}}
+          DB_USERNAME={{ .Data.data.username }}
+          DB_PASSWORD={{ .Data.data.password }}
+          {{- end -}}
     spec:
       serviceAccountName: sentinel-sa
       containers:
       - name: sentinel-api
-        image: registry.registry.svc.cluster.local:5000/sentinel-api:latest
+        image: 10.43.212.93:5000/sentinel-api:latest
         ports:
         - containerPort: 8000
         resources:
