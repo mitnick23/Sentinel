@@ -17,7 +17,7 @@ spec:
       privileged: true
     tty: true
     args:
-      - "--insecure-registry=registry.registry.svc.cluster.local:5000"
+      - "--insecure-registry=10.43.212.93:5000"
   - name: kubectl
     image: alpine/k8s:1.30.3
     command: ["cat"]
@@ -27,7 +27,7 @@ spec:
     }
 
     environment {
-        REGISTRY   = "registry.registry.svc.cluster.local:5000"
+        REGISTRY   = "10.43.212.93:5000"
         IMAGE_NAME = "sentinel-api"
         IMAGE_TAG  = "${env.BUILD_NUMBER}"
         FULL_IMAGE = "${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG}"
