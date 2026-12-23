@@ -18,8 +18,8 @@ spec:
     tty: true
     args:
       - "--insecure-registry=10.43.212.93:5000"
-  - name: kubectl
-    image: alpine/k8s:1.30.3
+  - name: git
+    image: alpine/git:2.45.2
     command: ["cat"]
     tty: true
 '''
@@ -75,45 +75,33 @@ spec:
             }
         }
 
-        stage('Update manifest tag') {
+        stage('Commit & push manifest') {
             steps {
-                container('kubectl') {
-                    sh '''
-                        sed -i "s#image: .*#image: ${FULL_IMAGE}#" k8s/deployment.yaml
-                        cat k8s/deployment.yaml
-                    '''
-                }
-            }
-        }
+                container('git') {
+                    withCredentials([usernamePassword(
+                        credentialsId: 'github-push-creds',
+                        usernameVariable: 'GIT_USER',
+                        passwordVariable: 'GIT_TOKEN'
+                    )]) {
+                        sh '''
+                            sed -i "s#image: .*#image: ${FULL_IMAGE}#" k8s/deployment.yaml
+                            cat k8s/deployment.yaml
 
-        stage('Check for changes') {
-            steps {
-                container('kubectl') {
-                    script {
-                        def diffOutput = sh(
-                            script: "kubectl diff -f k8s/ -n app || true",
-                            returnStdout: true
-                        ).trim()
+                            git config --global user.email "jenkins@sentinel.local"
+                            git config --global user.name "Jenkins CI"
+                            git config --global --add safe.directory '*'
 
-                        if (diffOutput == "") {
-                            echo "No changes detected, skipping apply."
-                            env.HAS_CHANGES = "false"
-                        } else {
-                            echo "Changes detected:\\n${diffOutput}"
-                            env.HAS_CHANGES = "true"
-                        }
+                            git add k8s/deployment.yaml
+
+                            if git diff --cached --quiet; then
+                                echo "No manifest changes to commit."
+                            else
+                                git commit -m "ci: update sentinel-api image to ${FULL_IMAGE}"
+                                git remote set-url origin https://${GIT_USER}:${GIT_TOKEN}@github.com/mitnick23/sentinel.git
+                                git push origin HEAD:main
+                            fi
+                        '''
                     }
-                }
-            }
-        }
-
-        stage('Apply') {
-            when {
-                expression { env.HAS_CHANGES == "true" }
-            }
-            steps {
-                container('kubectl') {
-                    sh 'kubectl apply -f k8s/ -n app'
                 }
             }
         }

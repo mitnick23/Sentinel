@@ -1,0 +1,15 @@
+controller:
+  serviceType: NodePort
+  nodePort: 32080
+  admin:
+    username: "admin"
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "1Gi"
+    limits:
+      cpu: "1"
+      memory: "2Gi"
+persistence:
+  enabled: true
+  size: 4Gi
